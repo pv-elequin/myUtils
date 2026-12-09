@@ -1,0 +1,3919 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Hidden Road Account Activity API",
+        "description": "\n## A simple API for retrieving account activity\n\n### Overview\n\nThe *Account Activity API* provides a flexible mechanism for communicating account activity. At its core,\nthe API captures account history with two building blocks -- events and measurements.\nEvents represent items that change the state of an account, for example, trades, deposits, and withdrawals.\nMeasurements represent the state of an account at some point in time, for example,\nthe amount of *USD* held on *2019-08-24T14:15:22Z*. All timestamps must be in *ISO-8601* format with time zone.\n\n#### Supported Events\n\n| Event      | Description                                                                |\n|------------|----------------------------------------------------------------------------|\n| Trade      | Agreement to buy or sell some quantity defined by a market                 |\n| Deposit    | Asset transfer into account                                                |\n| Withdrawal | Asset transfer out of an account                                           |\n| Credit     | Asset credited to an account not associated with a deposit, e.g., rebates  |\n| Debit      | Asset debited from an account not associated with a withdrawal, e.g., fees |\n\n#### Supported Measurements\n\n| Measurement | Description                                    |\n|-------------|------------------------------------------------|\n| Positions   | Asset or derivative amounts held in an account |\n\n### Bitemporal History\n\nAn essential feature of the *Account Activity API* is it maintains a ledger property,\n*where we never overwrite existing records*. At the same time, we retain the flexibility to correct inaccurate ones.\nThe API achieves this flexibility through event versioning. As our knowledge of an event evolves,\nwe append a newer version of the event to our internal event ledger and record the time of our knowledge update.\nEvent versions are linked through time by sharing the same event id. This approach, known as bitemporal modeling,\nallows us to track how our knowledge of historical facts evolves.\n\nThe following fields are common to both events and measurements and enable the bitemporal modeling approach:\n\n| Field              | Description                                                                                  |\n|--------------------|----------------------------------------------------------------------------------------------|\n| record_timestamp   | The time we captured the event                                                               |\n| event_timestamp    | The time the event occurred or measurement was taken                                         |\n| event_id           | And id completely unique to a single event                                                   |\n| correction_version | Every event starts at version 0; corrections will have the same event_id but higher versions |\n| correction_reason  | The reason for the correction                                                                |\n| is_deleted         | Boolean indicating the event should be deleted                                               |\n\n\n### Stream Property\n\nAlthough a REST API, users can incrementally update their systems by supplying the last *event_id* and *event_version*,\ni.e., an *event update*, received by an endpoint. Queries will only return event updates after the one provided.\n\n# Endpoints\n",
+        "version": "0.1.2"
+    },
+    "paths": {
+        "/v0/accountactivity/accounts": {
+            "get": {
+                "summary": "List Accounts",
+                "description": "Returns list of accounts",
+                "operationId": "list_accounts_v0_accountactivity_accounts_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ListAccountsResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/trades": {
+            "get": {
+                "summary": "Get Trades",
+                "description": "Returns historical trades log",
+                "operationId": "get_trades_v0_accountactivity_trades_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "start_record_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_record_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Record Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "start_record_event_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Event Id"
+                        }
+                    },
+                    {
+                        "name": "start_record_correction_version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Correction Version"
+                        }
+                    },
+                    {
+                        "name": "start_event_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Event Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedResponse_Trade_"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/transfers/deposits": {
+            "get": {
+                "summary": "Get Deposits",
+                "description": "Returns historical deposits log",
+                "operationId": "get_deposits_v0_accountactivity_transfers_deposits_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "start_record_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_record_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Record Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "start_record_event_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Event Id"
+                        }
+                    },
+                    {
+                        "name": "start_record_correction_version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Correction Version"
+                        }
+                    },
+                    {
+                        "name": "start_event_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Event Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedResponse_Transfer_"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/transfers/withdrawals": {
+            "get": {
+                "summary": "Get Withdrawals",
+                "description": "Returns historical withdrawals log",
+                "operationId": "get_withdrawals_v0_accountactivity_transfers_withdrawals_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "start_record_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_record_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Record Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "start_record_event_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Event Id"
+                        }
+                    },
+                    {
+                        "name": "start_record_correction_version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Correction Version"
+                        }
+                    },
+                    {
+                        "name": "start_event_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Event Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedResponse_Transfer_"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/adjustments/credits": {
+            "get": {
+                "summary": "Get Credits",
+                "description": "Returns historical credits log",
+                "operationId": "get_credits_v0_accountactivity_adjustments_credits_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "start_record_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_record_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Record Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "start_record_event_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Event Id"
+                        }
+                    },
+                    {
+                        "name": "start_record_correction_version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Correction Version"
+                        }
+                    },
+                    {
+                        "name": "start_event_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Event Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedResponse_AdjustmentTransfer_"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/adjustments/debits": {
+            "get": {
+                "summary": "Get Debits",
+                "description": "Returns historical debits log",
+                "operationId": "get_debits_v0_accountactivity_adjustments_debits_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "start_record_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_record_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Record Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "start_record_event_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Event Id"
+                        }
+                    },
+                    {
+                        "name": "start_record_correction_version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Correction Version"
+                        }
+                    },
+                    {
+                        "name": "start_event_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Event Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedResponse_AdjustmentTransfer_"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/positions-snapshots": {
+            "get": {
+                "summary": "Get Positions Snapshot",
+                "description": "Returns last historical positions snapshot before the supplied time",
+                "operationId": "get_positions_snapshot_v0_accountactivity_positions_snapshots_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "account_offset",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account Offset"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Returns positions snapshot. May return augmented or regular positions based on configuration.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/PaginatedResponse_BalanceOrPositionList_"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/PaginatedResponse_AugmentedBalanceOrPositionList_"
+                                        }
+                                    ],
+                                    "title": "Response 200 Get Positions Snapshot V0 Accountactivity Positions Snapshots Get"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/balances-snapshots": {
+            "get": {
+                "summary": "Get Balances",
+                "description": "Returns last historical balances snapshot before the supplied time",
+                "operationId": "get_balances_v0_accountactivity_balances_snapshots_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "account_offset",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account Offset"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Returns balances snapshot. May return augmented or regular balances based on configuration.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/PaginatedResponse_BalanceOrPositionList_"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/PaginatedResponse_AugmentedBalanceOrPositionList_"
+                                        }
+                                    ],
+                                    "title": "Response 200 Get Balances V0 Accountactivity Balances Snapshots Get"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/calculations/v0/financing": {
+            "get": {
+                "summary": "Get Financing Calculations",
+                "description": "Returns historical financing calculation details",
+                "operationId": "get_financing_calculations_v0_accountactivity_calculations_v0_financing_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "start_record_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_record_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Record Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "start_record_event_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Event Id"
+                        }
+                    },
+                    {
+                        "name": "start_record_correction_version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Correction Version"
+                        }
+                    },
+                    {
+                        "name": "start_event_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Event Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedResponse_AssetFundingDetails_"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/calculations/v0/ers": {
+            "get": {
+                "summary": "Get Ers Calculations",
+                "description": "Returns historical ers calculation details",
+                "operationId": "get_ers_calculations_v0_accountactivity_calculations_v0_ers_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "start_record_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_record_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Record Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "start_record_event_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Event Id"
+                        }
+                    },
+                    {
+                        "name": "start_record_correction_version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Correction Version"
+                        }
+                    },
+                    {
+                        "name": "start_event_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Event Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedResponse_AssetFundingDetails_"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/calculations/v0/cip": {
+            "get": {
+                "summary": "Get Cip Calculations",
+                "description": "Returns historical cip calculation details",
+                "operationId": "get_cip_calculations_v0_accountactivity_calculations_v0_cip_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "start_record_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_record_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Record Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "start_record_event_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Event Id"
+                        }
+                    },
+                    {
+                        "name": "start_record_correction_version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Correction Version"
+                        }
+                    },
+                    {
+                        "name": "start_event_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Event Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "include_trade_data",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "boolean"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Include Trade Data"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedResponse_CIPFeeDetails_"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/calculations/v0/execution-premium": {
+            "get": {
+                "summary": "Get Exec Premium Calculations",
+                "description": "Returns historical execution premium calculation details",
+                "operationId": "get_exec_premium_calculations_v0_accountactivity_calculations_v0_execution_premium_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "venue",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Venue"
+                        }
+                    },
+                    {
+                        "name": "account",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Account"
+                        }
+                    },
+                    {
+                        "name": "start_record_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_record_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Record Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Page Size"
+                        }
+                    },
+                    {
+                        "name": "start_record_event_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Event Id"
+                        }
+                    },
+                    {
+                        "name": "start_record_correction_version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Record Correction Version"
+                        }
+                    },
+                    {
+                        "name": "start_event_timestamp_inclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Start Event Timestamp Inclusive"
+                        }
+                    },
+                    {
+                        "name": "end_event_timestamp_exclusive",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "End Event Timestamp Exclusive"
+                        }
+                    },
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedResponse_ExecPremiumFeeDetails_"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v0/accountactivity/ping": {
+            "get": {
+                "summary": "Ping",
+                "description": "Convenience endpoint for testing API connectivity",
+                "operationId": "ping_v0_accountactivity_ping_get",
+                "security": [
+                    {
+                        "OAuth2PasswordBearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "x-api-key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "X-Api-Key"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PingResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "AdjustmentTransfer": {
+                "properties": {
+                    "record_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Record Timestamp"
+                    },
+                    "event_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Event Timestamp"
+                    },
+                    "event_id": {
+                        "type": "string",
+                        "title": "Event Id"
+                    },
+                    "correction_version": {
+                        "type": "integer",
+                        "title": "Correction Version",
+                        "default": 0
+                    },
+                    "correction_reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Correction Reason"
+                    },
+                    "is_deleted": {
+                        "type": "boolean",
+                        "title": "Is Deleted",
+                        "default": false
+                    },
+                    "venue": {
+                        "type": "string",
+                        "title": "Venue"
+                    },
+                    "account": {
+                        "type": "string",
+                        "title": "Account"
+                    },
+                    "event_sub_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Sub Type"
+                    },
+                    "id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Id"
+                    },
+                    "type": {
+                        "type": "string",
+                        "title": "Type"
+                    },
+                    "asset": {
+                        "type": "string",
+                        "title": "Asset"
+                    },
+                    "asset_symbol_type": {
+                        "type": "string",
+                        "title": "Asset Symbol Type"
+                    },
+                    "asset_type": {
+                        "type": "string",
+                        "title": "Asset Type"
+                    },
+                    "quantity": {
+                        "type": "number",
+                        "title": "Quantity"
+                    },
+                    "settlement_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Settlement Timestamp"
+                    },
+                    "contra_venue": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Contra Venue"
+                    },
+                    "contra_account": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Contra Account"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Description"
+                    },
+                    "venue_trade_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Venue Trade Id"
+                    },
+                    "venue_order_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Venue Order Id"
+                    },
+                    "venue_instrument_symbol": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Venue Instrument Symbol"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "record_timestamp",
+                    "event_timestamp",
+                    "event_id",
+                    "venue",
+                    "account",
+                    "type",
+                    "asset",
+                    "asset_symbol_type",
+                    "asset_type",
+                    "quantity"
+                ],
+                "title": "AdjustmentTransfer"
+            },
+            "AssetFundingDetails": {
+                "properties": {
+                    "record_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Record Timestamp"
+                    },
+                    "event_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Event Timestamp"
+                    },
+                    "event_id": {
+                        "type": "string",
+                        "title": "Event Id"
+                    },
+                    "correction_version": {
+                        "type": "integer",
+                        "title": "Correction Version",
+                        "default": 0
+                    },
+                    "correction_reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Correction Reason"
+                    },
+                    "is_deleted": {
+                        "type": "boolean",
+                        "title": "Is Deleted",
+                        "default": false
+                    },
+                    "venue": {
+                        "type": "string",
+                        "title": "Venue"
+                    },
+                    "account": {
+                        "type": "string",
+                        "title": "Account"
+                    },
+                    "event_sub_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Sub Type"
+                    },
+                    "asset_symbol": {
+                        "type": "string",
+                        "title": "Asset Symbol"
+                    },
+                    "asset_symbol_type": {
+                        "type": "string",
+                        "title": "Asset Symbol Type"
+                    },
+                    "asset_type": {
+                        "type": "string",
+                        "title": "Asset Type"
+                    },
+                    "quantity": {
+                        "type": "string",
+                        "title": "Quantity"
+                    },
+                    "quantity_usd": {
+                        "type": "string",
+                        "title": "Quantity Usd"
+                    },
+                    "annual_rate": {
+                        "type": "number",
+                        "title": "Annual Rate"
+                    },
+                    "hourly_rate": {
+                        "type": "number",
+                        "title": "Hourly Rate"
+                    },
+                    "funding_cost_asset_symbol": {
+                        "type": "string",
+                        "title": "Funding Cost Asset Symbol"
+                    },
+                    "funding_cost_asset_symbol_type": {
+                        "type": "string",
+                        "title": "Funding Cost Asset Symbol Type"
+                    },
+                    "funding_cost_asset_type": {
+                        "type": "string",
+                        "title": "Funding Cost Asset Type"
+                    },
+                    "funding_cost": {
+                        "type": "number",
+                        "title": "Funding Cost"
+                    },
+                    "settlement_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Settlement Timestamp"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Description"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "record_timestamp",
+                    "event_timestamp",
+                    "event_id",
+                    "venue",
+                    "account",
+                    "asset_symbol",
+                    "asset_symbol_type",
+                    "asset_type",
+                    "quantity",
+                    "quantity_usd",
+                    "annual_rate",
+                    "hourly_rate",
+                    "funding_cost_asset_symbol",
+                    "funding_cost_asset_symbol_type",
+                    "funding_cost_asset_type",
+                    "funding_cost"
+                ],
+                "title": "AssetFundingDetails"
+            },
+            "AugmentedBalanceOrPositionList": {
+                "properties": {
+                    "record_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Record Timestamp"
+                    },
+                    "event_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Timestamp"
+                    },
+                    "event_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Id"
+                    },
+                    "correction_version": {
+                        "type": "integer",
+                        "title": "Correction Version",
+                        "default": 0
+                    },
+                    "correction_reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Correction Reason"
+                    },
+                    "is_deleted": {
+                        "type": "boolean",
+                        "title": "Is Deleted",
+                        "default": false
+                    },
+                    "venue": {
+                        "type": "string",
+                        "title": "Venue"
+                    },
+                    "account": {
+                        "type": "string",
+                        "title": "Account"
+                    },
+                    "event_sub_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Sub Type"
+                    },
+                    "positions_or_balances": {
+                        "items": {
+                            "$ref": "#/components/schemas/AugmentedPositionOrBalance"
+                        },
+                        "type": "array",
+                        "title": "Positions Or Balances"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "venue",
+                    "account",
+                    "positions_or_balances"
+                ],
+                "title": "AugmentedBalanceOrPositionList"
+            },
+            "AugmentedPositionOrBalance": {
+                "properties": {
+                    "instrument": {
+                        "type": "string",
+                        "title": "Instrument"
+                    },
+                    "instrument_symbol_type": {
+                        "type": "string",
+                        "title": "Instrument Symbol Type"
+                    },
+                    "instrument_type": {
+                        "type": "string",
+                        "title": "Instrument Type"
+                    },
+                    "quantity": {
+                        "type": "number",
+                        "title": "Quantity"
+                    },
+                    "unrealized_pnl_asset": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unrealized Pnl Asset"
+                    },
+                    "unrealized_pnl_asset_symbol_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unrealized Pnl Asset Symbol Type"
+                    },
+                    "unrealized_pnl": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unrealized Pnl"
+                    },
+                    "average_entry_price": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Average Entry Price"
+                    },
+                    "marking_price": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Marking Price"
+                    },
+                    "settlement_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Settlement Timestamp"
+                    },
+                    "notional_value_usd": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Notional Value Usd"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "instrument",
+                    "instrument_symbol_type",
+                    "instrument_type",
+                    "quantity"
+                ],
+                "title": "AugmentedPositionOrBalance"
+            },
+            "BalanceOrPositionList": {
+                "properties": {
+                    "record_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Record Timestamp"
+                    },
+                    "event_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Timestamp"
+                    },
+                    "event_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Id"
+                    },
+                    "correction_version": {
+                        "type": "integer",
+                        "title": "Correction Version",
+                        "default": 0
+                    },
+                    "correction_reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Correction Reason"
+                    },
+                    "is_deleted": {
+                        "type": "boolean",
+                        "title": "Is Deleted",
+                        "default": false
+                    },
+                    "venue": {
+                        "type": "string",
+                        "title": "Venue"
+                    },
+                    "account": {
+                        "type": "string",
+                        "title": "Account"
+                    },
+                    "event_sub_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Sub Type"
+                    },
+                    "positions_or_balances": {
+                        "items": {
+                            "$ref": "#/components/schemas/PositionOrBalance"
+                        },
+                        "type": "array",
+                        "title": "Positions Or Balances"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "venue",
+                    "account",
+                    "positions_or_balances"
+                ],
+                "title": "BalanceOrPositionList"
+            },
+            "CIPFeeDetails": {
+                "properties": {
+                    "record_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Record Timestamp"
+                    },
+                    "event_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Event Timestamp"
+                    },
+                    "event_id": {
+                        "type": "string",
+                        "title": "Event Id"
+                    },
+                    "correction_version": {
+                        "type": "integer",
+                        "title": "Correction Version",
+                        "default": 0
+                    },
+                    "correction_reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Correction Reason"
+                    },
+                    "is_deleted": {
+                        "type": "boolean",
+                        "title": "Is Deleted",
+                        "default": false
+                    },
+                    "venue": {
+                        "type": "string",
+                        "title": "Venue"
+                    },
+                    "account": {
+                        "type": "string",
+                        "title": "Account"
+                    },
+                    "event_sub_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Sub Type"
+                    },
+                    "trade_id": {
+                        "type": "string",
+                        "title": "Trade Id"
+                    },
+                    "trade_notional": {
+                        "type": "number",
+                        "title": "Trade Notional"
+                    },
+                    "trade_notional_asset_symbol": {
+                        "type": "string",
+                        "title": "Trade Notional Asset Symbol"
+                    },
+                    "trade_notional_asset_type": {
+                        "type": "string",
+                        "title": "Trade Notional Asset Type"
+                    },
+                    "trade_notional_asset_symbol_type": {
+                        "type": "string",
+                        "title": "Trade Notional Asset Symbol Type"
+                    },
+                    "trade_notional_usd": {
+                        "type": "number",
+                        "title": "Trade Notional Usd"
+                    },
+                    "settlement_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Settlement Timestamp"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Description"
+                    },
+                    "cip_cost_asset_type": {
+                        "type": "string",
+                        "title": "Cip Cost Asset Type",
+                        "default": "FIAT"
+                    },
+                    "cip_cost_asset_symbol": {
+                        "type": "string",
+                        "title": "Cip Cost Asset Symbol"
+                    },
+                    "cip_cost_asset_symbol_type": {
+                        "type": "string",
+                        "title": "Cip Cost Asset Symbol Type"
+                    },
+                    "cip_cost": {
+                        "type": "number",
+                        "title": "Cip Cost"
+                    },
+                    "venue_order_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Venue Order Id"
+                    },
+                    "venue_instrument_symbol": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Venue Instrument Symbol"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "record_timestamp",
+                    "event_timestamp",
+                    "event_id",
+                    "venue",
+                    "account",
+                    "trade_id",
+                    "trade_notional",
+                    "trade_notional_asset_symbol",
+                    "trade_notional_asset_type",
+                    "trade_notional_asset_symbol_type",
+                    "trade_notional_usd",
+                    "cip_cost_asset_symbol",
+                    "cip_cost_asset_symbol_type",
+                    "cip_cost"
+                ],
+                "title": "CIPFeeDetails"
+            },
+            "ExecPremiumFeeDetails": {
+                "properties": {
+                    "record_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Record Timestamp"
+                    },
+                    "event_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Event Timestamp"
+                    },
+                    "event_id": {
+                        "type": "string",
+                        "title": "Event Id"
+                    },
+                    "correction_version": {
+                        "type": "integer",
+                        "title": "Correction Version",
+                        "default": 0
+                    },
+                    "correction_reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Correction Reason"
+                    },
+                    "is_deleted": {
+                        "type": "boolean",
+                        "title": "Is Deleted",
+                        "default": false
+                    },
+                    "venue": {
+                        "type": "string",
+                        "title": "Venue"
+                    },
+                    "account": {
+                        "type": "string",
+                        "title": "Account"
+                    },
+                    "event_sub_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Sub Type"
+                    },
+                    "trade_id": {
+                        "type": "string",
+                        "title": "Trade Id"
+                    },
+                    "trade_notional": {
+                        "type": "number",
+                        "title": "Trade Notional"
+                    },
+                    "trade_notional_asset_symbol": {
+                        "type": "string",
+                        "title": "Trade Notional Asset Symbol"
+                    },
+                    "trade_notional_asset_type": {
+                        "type": "string",
+                        "title": "Trade Notional Asset Type"
+                    },
+                    "trade_notional_asset_symbol_type": {
+                        "type": "string",
+                        "title": "Trade Notional Asset Symbol Type"
+                    },
+                    "trade_notional_usd": {
+                        "type": "number",
+                        "title": "Trade Notional Usd"
+                    },
+                    "settlement_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Settlement Timestamp"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Description"
+                    },
+                    "exec_premium_cost_asset_type": {
+                        "type": "string",
+                        "title": "Exec Premium Cost Asset Type",
+                        "default": "FIAT"
+                    },
+                    "exec_premium_cost_asset_symbol": {
+                        "type": "string",
+                        "title": "Exec Premium Cost Asset Symbol"
+                    },
+                    "exec_premium_cost_asset_symbol_type": {
+                        "type": "string",
+                        "title": "Exec Premium Cost Asset Symbol Type"
+                    },
+                    "exec_premium_cost": {
+                        "type": "number",
+                        "title": "Exec Premium Cost"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "record_timestamp",
+                    "event_timestamp",
+                    "event_id",
+                    "venue",
+                    "account",
+                    "trade_id",
+                    "trade_notional",
+                    "trade_notional_asset_symbol",
+                    "trade_notional_asset_type",
+                    "trade_notional_asset_symbol_type",
+                    "trade_notional_usd",
+                    "exec_premium_cost_asset_symbol",
+                    "exec_premium_cost_asset_symbol_type",
+                    "exec_premium_cost"
+                ],
+                "title": "ExecPremiumFeeDetails"
+            },
+            "HTTPValidationError": {
+                "properties": {
+                    "detail": {
+                        "items": {
+                            "$ref": "#/components/schemas/ValidationError"
+                        },
+                        "type": "array",
+                        "title": "Detail"
+                    }
+                },
+                "type": "object",
+                "title": "HTTPValidationError"
+            },
+            "ListAccountsResponse": {
+                "properties": {
+                    "results": {
+                        "items": {
+                            "$ref": "#/components/schemas/VenueAccount"
+                        },
+                        "type": "array",
+                        "title": "Results"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "title": "ListAccountsResponse"
+            },
+            "PaginatedResponse_AdjustmentTransfer_": {
+                "properties": {
+                    "results": {
+                        "items": {
+                            "$ref": "#/components/schemas/AdjustmentTransfer"
+                        },
+                        "type": "array",
+                        "title": "Results"
+                    },
+                    "next_page": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Page"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "title": "PaginatedResponse[AdjustmentTransfer]"
+            },
+            "PaginatedResponse_AssetFundingDetails_": {
+                "properties": {
+                    "results": {
+                        "items": {
+                            "$ref": "#/components/schemas/AssetFundingDetails"
+                        },
+                        "type": "array",
+                        "title": "Results"
+                    },
+                    "next_page": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Page"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "title": "PaginatedResponse[AssetFundingDetails]"
+            },
+            "PaginatedResponse_AugmentedBalanceOrPositionList_": {
+                "properties": {
+                    "results": {
+                        "items": {
+                            "$ref": "#/components/schemas/AugmentedBalanceOrPositionList"
+                        },
+                        "type": "array",
+                        "title": "Results"
+                    },
+                    "next_page": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Page"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "title": "PaginatedResponse[AugmentedBalanceOrPositionList]"
+            },
+            "PaginatedResponse_BalanceOrPositionList_": {
+                "properties": {
+                    "results": {
+                        "items": {
+                            "$ref": "#/components/schemas/BalanceOrPositionList"
+                        },
+                        "type": "array",
+                        "title": "Results"
+                    },
+                    "next_page": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Page"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "title": "PaginatedResponse[BalanceOrPositionList]"
+            },
+            "PaginatedResponse_CIPFeeDetails_": {
+                "properties": {
+                    "results": {
+                        "items": {
+                            "$ref": "#/components/schemas/CIPFeeDetails"
+                        },
+                        "type": "array",
+                        "title": "Results"
+                    },
+                    "next_page": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Page"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "title": "PaginatedResponse[CIPFeeDetails]"
+            },
+            "PaginatedResponse_ExecPremiumFeeDetails_": {
+                "properties": {
+                    "results": {
+                        "items": {
+                            "$ref": "#/components/schemas/ExecPremiumFeeDetails"
+                        },
+                        "type": "array",
+                        "title": "Results"
+                    },
+                    "next_page": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Page"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "title": "PaginatedResponse[ExecPremiumFeeDetails]"
+            },
+            "PaginatedResponse_Trade_": {
+                "properties": {
+                    "results": {
+                        "items": {
+                            "$ref": "#/components/schemas/Trade"
+                        },
+                        "type": "array",
+                        "title": "Results"
+                    },
+                    "next_page": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Page"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "title": "PaginatedResponse[Trade]"
+            },
+            "PaginatedResponse_Transfer_": {
+                "properties": {
+                    "results": {
+                        "items": {
+                            "$ref": "#/components/schemas/Transfer"
+                        },
+                        "type": "array",
+                        "title": "Results"
+                    },
+                    "next_page": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Next Page"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "title": "PaginatedResponse[Transfer]"
+            },
+            "PingResponse": {
+                "properties": {
+                    "timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Timestamp"
+                    },
+                    "message": {
+                        "type": "string",
+                        "title": "Message"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "timestamp",
+                    "message"
+                ],
+                "title": "PingResponse"
+            },
+            "PositionOrBalance": {
+                "properties": {
+                    "instrument": {
+                        "type": "string",
+                        "title": "Instrument"
+                    },
+                    "instrument_symbol_type": {
+                        "type": "string",
+                        "title": "Instrument Symbol Type"
+                    },
+                    "instrument_type": {
+                        "type": "string",
+                        "title": "Instrument Type"
+                    },
+                    "quantity": {
+                        "type": "number",
+                        "title": "Quantity"
+                    },
+                    "unrealized_pnl_asset": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unrealized Pnl Asset"
+                    },
+                    "unrealized_pnl_asset_symbol_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unrealized Pnl Asset Symbol Type"
+                    },
+                    "unrealized_pnl": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unrealized Pnl"
+                    },
+                    "average_entry_price": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Average Entry Price"
+                    },
+                    "marking_price": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Marking Price"
+                    },
+                    "settlement_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Settlement Timestamp"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "instrument",
+                    "instrument_symbol_type",
+                    "instrument_type",
+                    "quantity"
+                ],
+                "title": "PositionOrBalance"
+            },
+            "Trade": {
+                "properties": {
+                    "record_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Record Timestamp"
+                    },
+                    "event_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Event Timestamp"
+                    },
+                    "event_id": {
+                        "type": "string",
+                        "title": "Event Id"
+                    },
+                    "correction_version": {
+                        "type": "integer",
+                        "title": "Correction Version",
+                        "default": 0
+                    },
+                    "correction_reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Correction Reason"
+                    },
+                    "is_deleted": {
+                        "type": "boolean",
+                        "title": "Is Deleted",
+                        "default": false
+                    },
+                    "venue": {
+                        "type": "string",
+                        "title": "Venue"
+                    },
+                    "account": {
+                        "type": "string",
+                        "title": "Account"
+                    },
+                    "event_sub_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Sub Type"
+                    },
+                    "market": {
+                        "type": "string",
+                        "title": "Market"
+                    },
+                    "market_symbol_type": {
+                        "type": "string",
+                        "title": "Market Symbol Type"
+                    },
+                    "market_type": {
+                        "type": "string",
+                        "title": "Market Type"
+                    },
+                    "trade_id": {
+                        "type": "string",
+                        "title": "Trade Id"
+                    },
+                    "order_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Order Id"
+                    },
+                    "liquidity": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Liquidity"
+                    },
+                    "side": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Side"
+                    },
+                    "quantity": {
+                        "type": "number",
+                        "title": "Quantity"
+                    },
+                    "price": {
+                        "type": "number",
+                        "title": "Price"
+                    },
+                    "contra_party": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Contra Party"
+                    },
+                    "quote_quantity": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Quote Quantity"
+                    },
+                    "settlement_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Settlement Timestamp"
+                    },
+                    "execution_venue": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Execution Venue"
+                    },
+                    "multi_leg_trade_parent_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Multi Leg Trade Parent Id"
+                    },
+                    "linked_trade_event_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Linked Trade Event Id"
+                    },
+                    "external_trade_ids": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "additionalProperties": {
+                                        "type": "string"
+                                    },
+                                    "type": "object"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "External Trade Ids"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "record_timestamp",
+                    "event_timestamp",
+                    "event_id",
+                    "venue",
+                    "account",
+                    "market",
+                    "market_symbol_type",
+                    "market_type",
+                    "trade_id",
+                    "quantity",
+                    "price"
+                ],
+                "title": "Trade"
+            },
+            "Transfer": {
+                "properties": {
+                    "record_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Record Timestamp"
+                    },
+                    "event_timestamp": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Event Timestamp"
+                    },
+                    "event_id": {
+                        "type": "string",
+                        "title": "Event Id"
+                    },
+                    "correction_version": {
+                        "type": "integer",
+                        "title": "Correction Version",
+                        "default": 0
+                    },
+                    "correction_reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Correction Reason"
+                    },
+                    "is_deleted": {
+                        "type": "boolean",
+                        "title": "Is Deleted",
+                        "default": false
+                    },
+                    "venue": {
+                        "type": "string",
+                        "title": "Venue"
+                    },
+                    "account": {
+                        "type": "string",
+                        "title": "Account"
+                    },
+                    "event_sub_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Event Sub Type"
+                    },
+                    "id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Id"
+                    },
+                    "type": {
+                        "type": "string",
+                        "title": "Type"
+                    },
+                    "asset": {
+                        "type": "string",
+                        "title": "Asset"
+                    },
+                    "asset_symbol_type": {
+                        "type": "string",
+                        "title": "Asset Symbol Type"
+                    },
+                    "asset_type": {
+                        "type": "string",
+                        "title": "Asset Type"
+                    },
+                    "quantity": {
+                        "type": "number",
+                        "title": "Quantity"
+                    },
+                    "settlement_timestamp": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Settlement Timestamp"
+                    },
+                    "contra_venue": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Contra Venue"
+                    },
+                    "contra_account": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Contra Account"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Description"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "record_timestamp",
+                    "event_timestamp",
+                    "event_id",
+                    "venue",
+                    "account",
+                    "type",
+                    "asset",
+                    "asset_symbol_type",
+                    "asset_type",
+                    "quantity"
+                ],
+                "title": "Transfer"
+            },
+            "ValidationError": {
+                "properties": {
+                    "loc": {
+                        "items": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "integer"
+                                }
+                            ]
+                        },
+                        "type": "array",
+                        "title": "Location"
+                    },
+                    "msg": {
+                        "type": "string",
+                        "title": "Message"
+                    },
+                    "type": {
+                        "type": "string",
+                        "title": "Error Type"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "loc",
+                    "msg",
+                    "type"
+                ],
+                "title": "ValidationError"
+            },
+            "VenueAccount": {
+                "properties": {
+                    "venue": {
+                        "type": "string",
+                        "title": "Venue"
+                    },
+                    "account": {
+                        "type": "string",
+                        "title": "Account"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "venue",
+                    "account"
+                ],
+                "title": "VenueAccount"
+            }
+        },
+        "securitySchemes": {
+            "OAuth2PasswordBearer": {
+                "type": "oauth2",
+                "flows": {
+                    "password": {
+                        "scopes": {},
+                        "tokenUrl": "token"
+                    }
+                }
+            }
+        }
+    }
+}

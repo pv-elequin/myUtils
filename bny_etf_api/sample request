@@ -1,0 +1,46 @@
+Sample Request
+GET https://apigateway.bny.com/etf-data-api/v1/etf-reference-data?etfStatus=Active
+Sample Response
+{
+    "metadata": {
+        "status": "Success",
+        "responseId": "68c62974-02e3-4388-ae7e-eaeedff92c4c",
+        "description": "Response for ETF Reference Data"
+    },
+    "errors": null,
+    "data": [
+        {
+            "etfIdentificationAttributes": {
+                "etfIssuerName": "Goldman Sachs Asset Management (GSAM)",
+                "etfTradingId": "381430107",
+                "etfTradingTicker": "GSIE",
+                "uniqueEpicIssuerId": "104"
+            },
+            "otherHeaderInformation": {
+                "fundDomicile": "US"
+            }
+        },
+        {
+            "etfIdentificationAttributes": {
+                "etfIssuerName": "WisdomTree Investments",
+                "etfTradingId": "97717W109",
+                "etfTradingTicker": "DTD",
+                "uniqueEpicIssuerId": "209"
+            },
+            "otherHeaderInformation": {
+                "fundDomicile": "US"
+            }
+        },
+        {
+            "etfIdentificationAttributes": {
+                "etfIssuerName": "Invesco US ETF",
+                "etfTradingId": "46090A101",
+                "etfTradingTicker": "PSR",
+                "uniqueEpicIssuerId": "37"
+            },
+            "otherHeaderInformation": {
+                "fundDomicile": "US"
+            }
+        }
+    ]
+}

@@ -1,0 +1,58 @@
+Authentication
+
+Calling the API
+Once you have completed the authentication steps to integrate with the API, you are ready to make a call. Calling the API is a two-step process.
+
+1. Get an OAuth access token
+Use the application credentials (key, secret, and the signed client certificate). Pass the key and the secret, either as a basic authentication header (Base64-encoded) or as form parameters client_id and client_secret.
+
+Example
+Use a tool to Base64-encode the consumer key and secret. For example, echo -n ${key}:${secret} | Base64. Then use cURL with the encoded value to get the token.
+
+Request Syntax
+
+
+curl -k -d "grant_type=client_cert" -H "Authorization: Basic {Base64 encoded key and secret}" -H "Content-Type: application/x-www-form-urlencoded" --cert {Certificate Pem} https://apigatewayb2b.bny.com/token
+
+Request example
+
+
+curl -k -d "grant_type=client_cert" -H "Authorization: Basic abcdefgh4eHlLMThaOFJRcm1uWUR2RlhpUDd3YTpteU4xX2t5d2Z***************2123456" -H "Content-Type: application/x-www-form-urlencoded" --cert {Certificate Pem} https://apigatewayb2b.bny.com/token
+
+Response example
+
+
+{
+  "scope": "default",
+  "token_type": "Bearer",
+  "expires_in": 3299,
+  "access_token": "1234asdf-85f7-3cf1-a1f7-057c96ef7440"
+}
+
+Good to know
+
+The token is valid for a short period of time (one hour), after which a fresh token must be obtained via an API call to the token endpoint as described above.
+
+Token details at a glance
+
+Expiry: 3600 seconds (1 hour)
+Refresh tokens: Not issued. You must request a new token from the '/token' endpoint each time.
+Response format: Standard JSON with fields: 'scope', 'token_type', 'expires_in', 'access_token'
+Seamless rotation: New projects (created after Jan 10, 2025) can request a new token up to 10 minutes before the current one expires. See Multi-token Support for details.
+2. Make an API call using the token
+Here's an example:
+
+Request syntax
+
+
+curl {Invocation URL}/{resource path} -k -H "Authorization: Bearer {access token}"
+
+Request example
+
+
+curl https://apigateway.bny.com/payments/v1/{resource path} -k -H "Authorization: Bearer 123abcb0-85f7-3cf1-a
+Required and optional headers
+Header	Required?	Description
+'Authorization'	Yes	'Bearer {access_token}'
+'Content-type'	Yes (POST/PUT)	'application/json'
+Individual APIs may require additional headers. Check each API's documentation page for specifics.

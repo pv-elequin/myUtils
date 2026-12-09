@@ -1,0 +1,6 @@
+*.key
+*.cer
+*.pem
+.env
+*_pricing_basket_*.json
+__pycache__/
